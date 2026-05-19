@@ -1,15 +1,17 @@
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
-import org.openqa.selenium.By;
-import org.openqa.selenium.TimeoutException;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
+import org.openqa.selenium.*;
+import org.openqa.selenium.interactions.PointerInput;
+import org.openqa.selenium.interactions.Sequence;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.FluentWait;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.testng.annotations.Test;
 
 import java.time.Duration;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.NoSuchElementException;
 
 public class LaunchA extends BaseTest {
@@ -93,8 +95,8 @@ public class LaunchA extends BaseTest {
         }
     }
 
-    @Test(priority = 6, description = "Open first listing", dependsOnMethods = "testEnterCredentialsAndLogin")
-// Note: Changed dependsOnMethods to skip the optional verification step
+    @Test(priority = 6, description = "Open first listing")
+    //Note: Changed dependsOnMethods to skip the optional verification step
     public void testOpenFirstListing() {
         WebElement firstListing = getFluentWait().until(d ->
                 driver.findElement(By.xpath("(//android.widget.ImageView[@resource-id=\"com.dubizzle.horizontal:id/grid_item_image\"])[1]")));
@@ -102,39 +104,119 @@ public class LaunchA extends BaseTest {
         WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(30));
     }
 
-    @Test(priority = 7, description = "show results tap", dependsOnMethods = "testOpenFirstListing")
-    public void clickShowResults() {
-        // Wait for screen to settle
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+    //driver.hideKeyboard();
+    //
+    //        // Step 1: Scroll UP to bring sticky button into clean view
+    //        // (finger starts low, moves high = content scrolls up)
+    //        scrollToRevealButton();
+    //        WaitHelper.sleepMillis(1000); // let UI settle after scroll
+    //
+    //        // Step 2: Wait for button to be fully visible and stable
+    //        WebElement showResults = wait.until(ExpectedConditions.visibilityOfElementLocated(
+    //                AppiumBy.id("com.dubizzle.horizontal:id/result_button")
+    //        ));
+    //
+    //        // Step 3: Scroll the element into view just to be safe
+    //
+    //
+    //        // Step 4: Click it
+    //        showResults.click();
+    //        System.out.println("Tapped Show Results. Waiting for LPV to load...");
+    //        WaitHelper.sleepSeconds(3);
+    //    }
 
-        // Target the TextView or Button inside the FrameLayout for a more precise click
-        WebElement showResults = wait.until(ExpectedConditions.elementToBeClickable(
-                AppiumBy.id("com.dubizzle.horizontal:id/result_button")
+    @Test(priority = 7, dependsOnMethods = "testOpenFirstListing")
+    public void clickShowResults() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        driver.hideKeyboard();
+        scrollToRevealButton();
+        WaitHelper.sleepMillis(1500);
+
+        // Wait for the button text to be visible first
+        wait.until(ExpectedConditions.visibilityOfElementLocated(
+                AppiumBy.xpath("//android.widget.TextView[contains(@text,'Results')]")
+        ));
+        WaitHelper.sleepMillis(500);
+
+        // Use mobile: clickGesture with coordinates safely inside the button
+        // Button is at y=2086 to y=2296, tap at y=2150 (upper area, away from nav bar)
+        Map<String, Object> args = new HashMap<>();
+        args.put("x", 540);
+        args.put("y", 2150);
+        driver.executeScript("mobile: clickGesture", args);
+
+        System.out.println("Tapped via clickGesture at (540, 2150)");
+        WaitHelper.sleepSeconds(4);
+
+        // Check what screen we're on now
+        System.out.println("Current activity: " + driver.currentActivity());
+    }
+    @Test(priority = 8, description = "Perform scroll on the LPV", dependsOnMethods = "clickShowResults")
+    public void scrollOnLPV() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
+
+        // 1. Wait for the list AND the first item to ensure it's not an empty screen
+        wait.until(ExpectedConditions.visibilityOfElementLocated(
+                AppiumBy.id("com.dubizzle.horizontal:id/recycler")
         ));
 
-        showResults.click();
-        System.out.println("Tapped on Show Results button.");
-    }
+        // Safety check for the first card to ensure data is loaded
+        wait.until(ExpectedConditions.presenceOfElementLocated(
+                AppiumBy.id("com.dubizzle.horizontal:id/listingItemRootContainer")
+        ));
 
-//    @Test(priority = 8, description = "Perform scroll on the LPV", dependsOnMethods = "clickShowResults")
-//    public void scrollOnLPV() {
+        System.out.println("LPV Recycler and items found. Starting scroll...");
+
+        for (int i = 0; i < 10; i++) {
+            performScrollAction();
+            WaitHelper.sleepMillis(800);
+        }
+    }
+//    @Test(priority = 6, description = "Tap on Motors Category")
+//    public void tapOnMotors() {
 //        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
 //
-//        // 1. Wait for the list AND the first item to ensure it's not an empty screen
-//        wait.until(ExpectedConditions.visibilityOfElementLocated(
-//                AppiumBy.id("com.dubizzle.horizontal:id/recycler")
+//        // Locating the 5th element in the Category Grid
+//        WebElement motorsButton = wait.until(ExpectedConditions.elementToBeClickable(
+//                AppiumBy.xpath("(//android.view.ViewGroup[@resource-id=\"com.dubizzle.horizontal:id/grid_lytCategoryItem\"])[5]")
 //        ));
 //
-//        // Safety check for the first card to ensure data is loaded
-//        wait.until(ExpectedConditions.presenceOfElementLocated(
-//                AppiumBy.id("com.dubizzle.horizontal:id/listingItemRootContainer")
+//        motorsButton.click();
+//        System.out.println("Successfully tapped on Motors.");
+//    }
+//    @Test(priority = 7, description = "Tap on Used Cars sub-category", dependsOnMethods = "tapOnMotors")
+//    public void tapOnUsedCars() {
+//        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
+//
+//        // Use UiSelector to find the exact text "Used Cars"
+//        WebElement usedCarsBtn = wait.until(ExpectedConditions.elementToBeClickable(
+//                AppiumBy.androidUIAutomator("new UiSelector().text(\"Used Cars\")")
 //        ));
 //
-//        System.out.println("LPV Recycler and items found. Starting scroll...");
+//        usedCarsBtn.click();
+//        System.out.println("Navigated to Used Cars section.");
+//    }
+//    @Test(priority = 8, description = "Scroll on the list")
+//    public void scrollToCarModel() {
 //
-//        for (int i = 0; i < 10; i++) {
-//            performScrollAction();
-//            WaitHelper.sleepMillis(800);
-//        }
+//                WebElement teslaCar = driver.findElement(AppiumBy.androidUIAutomator(
+//                        "new UiScrollable(new UiSelector().scrollable(true))" +
+//                                ".scrollIntoView(new UiSelector().text(\"Tesla\"))"
+//                ));
+//        teslaCar.click();
+//    }
+//    @Test(priority = 8, description = "Tap on Abarth Car Make", dependsOnMethods = "tapOnUsedCars")
+//    public void tapOnAbarth() {
+//        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
+//
+//        // Using the XPath you identified for the first category item
+//        WebElement abarthOption = wait.until(ExpectedConditions.elementToBeClickable(
+//                AppiumBy.xpath("(//android.view.ViewGroup[@resource-id=\"com.dubizzle.horizontal:id/grid_lytCategoryItem\"])[1]")
+//        ));
+//
+//        abarthOption.click();
+//        System.out.println("Selected Abarth from the list.");
+//    }
+
 
 }
